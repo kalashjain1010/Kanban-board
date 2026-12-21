@@ -1,18 +1,62 @@
-import { useState } from "react";
-import TrashIcon from "../icons/TrashIcon";
-import { Id, Task } from "../types";
+import { forwardRef, HTMLAttributes } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { Id, Task } from "../types";
+import { cn } from "../lib/cn";
+import { DueChip, PriorityBadge } from "./TaskMeta";
+
+type ViewProps = {
+  task: Task;
+  today: string;
+  variant?: "default" | "placeholder" | "overlay";
+} & HTMLAttributes<HTMLDivElement>;
+
+export const TaskCardView = forwardRef<HTMLDivElement, ViewProps>(
+  function TaskCardView({ task, today, variant = "default", className, ...rest }, ref) {
+    return (
+      <div
+        ref={ref}
+        {...rest}
+        className={cn(
+          "group relative select-none rounded-lg bg-surface p-3 text-left [-webkit-touch-callout:none] touch-manipulation",
+          variant === "default" &&
+            "cursor-grab shadow-card transition-shadow hover:shadow-card-hover",
+          variant === "placeholder" &&
+            "bg-accent-soft/60 shadow-none outline-dashed outline-2 -outline-offset-2 outline-accent/40",
+          variant === "overlay" && "cursor-grabbing shadow-lifted rotate-[1.5deg]",
+          className
+        )}
+      >
+        <div className={cn(variant === "placeholder" && "invisible")}>
+          <p className="break-words text-sm font-medium leading-snug text-fg">
+            {task.title.trim() || (
+              <span className="italic text-subtle">Untitled</span>
+            )}
+          </p>
+          {task.description && (
+            <p className="mt-1 line-clamp-2 break-words text-xs leading-relaxed text-muted">
+              {task.description}
+            </p>
+          )}
+          {(task.priority !== "none" || task.dueDate) && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              <PriorityBadge priority={task.priority} />
+              {task.dueDate && <DueChip date={task.dueDate} today={today} />}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+);
 
 interface Props {
   task: Task;
-  deleteTask: (id: Id) => void;
-  updateTask: (id: Id, content: string) => void;
+  today: string;
+  onOpen: (id: Id) => void;
 }
 
-function TaskCard({ task, deleteTask, updateTask }: Props) {
-  const [editMode, setEditMode] = useState(false);
-
+function TaskCard({ task, today, onOpen }: Props) {
   const {
     setNodeRef,
     setActivatorNodeRef,
@@ -23,92 +67,32 @@ function TaskCard({ task, deleteTask, updateTask }: Props) {
     isDragging,
   } = useSortable({
     id: task.id,
-    data: {
-      type: "Task",
-      task,
-    },
-    disabled: editMode,
+    data: { type: "Task", task },
   });
 
-  const style = {
-    transition,
-    transform: CSS.Transform.toString(transform),
-  };
-
-  const toggleEditMode = () => {
-    setEditMode((prev) => !prev);
-  };
-
-  if (isDragging) {
-    return (
-      <div
-        ref={setNodeRef}
-        style={style}
-        className="
-        opacity-30
-      bg-mainBackgroundColor p-2.5 h-[100px] min-h-[100px] items-center flex text-left rounded-xl border-2 border-rose-500  cursor-grab relative
-      "
-      />
-    );
-  }
-
-  if (editMode) {
-    return (
-      <div
-        ref={setNodeRef}
-        style={style}
-        {...attributes}
-        {...listeners}
-        className="bg-mainBackgroundColor p-2.5 h-[100px] min-h-[100px] items-center flex text-left rounded-xl hover:ring-2 hover:ring-inset hover:ring-rose-500 cursor-grab relative"
-      >
-        <textarea
-          className="
-        h-[90%]
-        w-full resize-none border-none rounded bg-transparent text-white focus:outline-none
-        "
-          value={task.content}
-          autoFocus
-          aria-label="Task content"
-          placeholder="Task content here"
-          onBlur={toggleEditMode}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && e.shiftKey) {
-              toggleEditMode();
-            }
-          }}
-          onChange={(e) => updateTask(task.id, e.target.value)}
-        />
-      </div>
-    );
-  }
-
   return (
-    <div
+    <TaskCardView
       ref={(node) => {
         setNodeRef(node);
         setActivatorNodeRef(node);
       }}
-      style={style}
+      task={task}
+      today={today}
+      variant={isDragging ? "placeholder" : "default"}
+      style={{ transition, transform: CSS.Translate.toString(transform) }}
       {...attributes}
       {...listeners}
-      onClick={toggleEditMode}
-      className="group bg-mainBackgroundColor p-2.5 h-[100px] min-h-[100px] items-center flex text-left rounded-xl hover:ring-2 hover:ring-inset hover:ring-rose-500 cursor-grab relative task"
-    >
-      <p className="my-auto h-[90%] w-full overflow-y-auto overflow-x-hidden whitespace-pre-wrap">
-        {task.content}
-      </p>
-
-      <button
-        aria-label="Delete task"
-        onClick={(e) => {
-          e.stopPropagation();
-          deleteTask(task.id);
-        }}
-        className="stroke-white absolute right-4 top-1/2 -translate-y-1/2 bg-columnBackgroundColor p-2 rounded opacity-0 group-hover:opacity-60 hover:!opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-60"
-      >
-        <TrashIcon />
-      </button>
-    </div>
+      aria-roledescription="draggable task"
+      onClick={() => onOpen(task.id)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && e.target === e.currentTarget) {
+          e.preventDefault();
+          onOpen(task.id);
+          return;
+        }
+        listeners?.onKeyDown?.(e);
+      }}
+    />
   );
 }
 

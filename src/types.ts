@@ -1,4 +1,7 @@
-export type Id = string | number;
+export type Id = string;
+
+export const PRIORITIES = ["none", "low", "medium", "high", "urgent"] as const;
+export type Priority = (typeof PRIORITIES)[number];
 
 export type Column = {
   id: Id;
@@ -8,5 +11,14 @@ export type Column = {
 export type Task = {
   id: Id;
   columnId: Id;
-  content: string;
+  title: string;
+  description: string;
+  priority: Priority;
+  /** Local calendar date, `YYYY-MM-DD`. */
+  dueDate: string | null;
+};
+
+export type Board = {
+  columns: Column[];
+  tasks: Task[];
 };
