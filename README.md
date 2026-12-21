@@ -57,7 +57,7 @@ Boards saved by older versions of the app (the `kanban-board:columns` and `kanba
 
 ## Tech stack
 
-- React 18 + TypeScript, built with Vite
+- React 19 + TypeScript, built with Vite 8; oxlint for linting
 - Tailwind CSS with CSS-variable design tokens for theming
 - `@dnd-kit/core` and `@dnd-kit/sortable`
 - Inter (via `@fontsource-variable/inter`) and `lucide-react` icons
@@ -71,7 +71,7 @@ Requires Node.js 20.19+ or 22.12+.
 npm install
 npm run dev       # start the dev server
 npm test          # run unit tests (storage/migration, reordering, dates)
-npm run lint
+npm run lint      # oxlint
 npm run build     # type-check and build to dist/
 npm run preview   # serve the production build
 ```
