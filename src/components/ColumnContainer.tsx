@@ -34,6 +34,7 @@ function ColumnContainer({
 
   const {
     setNodeRef,
+    setActivatorNodeRef,
     attributes,
     listeners,
     transform,
@@ -90,8 +91,12 @@ function ColumnContainer({
     >
       {/* Column title */}
       <div
+        ref={setActivatorNodeRef}
         {...attributes}
         {...listeners}
+        aria-label={`Column ${column.title}, ${tasks.length} ${
+          tasks.length === 1 ? "task" : "tasks"
+        }`}
         onClick={() => {
           setEditMode(true);
         }}
@@ -124,7 +129,7 @@ function ColumnContainer({
         rounded-full
         "
           >
-            0
+            {tasks.length}
           </div>
           {!editMode && column.title}
           {editMode && (
@@ -144,7 +149,9 @@ function ColumnContainer({
           )}
         </div>
         <button
-          onClick={() => {
+          aria-label={`Delete column ${column.title}`}
+          onClick={(e) => {
+            e.stopPropagation();
             deleteColumn(column.id);
           }}
           className="

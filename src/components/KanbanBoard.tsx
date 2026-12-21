@@ -1,5 +1,5 @@
 import PlusIcon from "../icons/PlusIcon";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Column, Id, Task } from "../types";
 import ColumnContainer from "./ColumnContainer";
 import {
@@ -8,11 +8,17 @@ import {
   DragOverEvent,
   DragOverlay,
   DragStartEvent,
-  PointerSensor,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { SortableContext, arrayMove } from "@dnd-kit/sortable";
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+} from "@dnd-kit/sortable";
 import { createPortal } from "react-dom";
 import TaskCard from "./TaskCard";
 
@@ -100,21 +106,59 @@ const defaultTasks: Task[] = [
   },
 ];
 
+const COLUMNS_KEY = "kanban-board:columns";
+const TASKS_KEY = "kanban-board:tasks";
+
+function loadFromStorage<T>(key: string, fallback: T[]): T[] {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as T[]) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function saveToStorage(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage can be unavailable (private mode, quota); keep working in memory.
+  }
+}
+
 function KanbanBoard() {
-  const [columns, setColumns] = useState<Column[]>(defaultCols);
+  const [columns, setColumns] = useState<Column[]>(() =>
+    loadFromStorage(COLUMNS_KEY, defaultCols)
+  );
   const columnsId = useMemo(() => columns.map((col) => col.id), [columns]);
 
-  const [tasks, setTasks] = useState<Task[]>(defaultTasks);
+  const [tasks, setTasks] = useState<Task[]>(() =>
+    loadFromStorage(TASKS_KEY, defaultTasks)
+  );
+
+  useEffect(() => saveToStorage(COLUMNS_KEY, columns), [columns]);
+  useEffect(() => saveToStorage(TASKS_KEY, tasks), [tasks]);
 
   const [activeColumn, setActiveColumn] = useState<Column | null>(null);
 
   const [activeTask, setActiveTask] = useState<Task | null>(null);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, {
+    useSensor(MouseSensor, {
       activationConstraint: {
         distance: 10,
       },
+    }),
+    useSensor(TouchSensor, {
+      activationConstraint: {
+        delay: 250,
+        tolerance: 5,
+      },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
     })
   );
 
@@ -260,12 +304,12 @@ function KanbanBoard() {
 
   function onDragStart(event: DragStartEvent) {
     if (event.active.data.current?.type === "Column") {
-      setActiveColumn(event.active.data.current.column);
+      setActiveColumn(event.active.data.current.column as Column);
       return;
     }
 
     if (event.active.data.current?.type === "Task") {
-      setActiveTask(event.active.data.current.task);
+      setActiveTask(event.active.data.current.task as Task);
       return;
     }
   }
@@ -281,6 +325,9 @@ function KanbanBoard() {
     const overId = over.id;
 
     if (activeId === overId) return;
+
+    // Tasks are already moved in onDragOver; only columns are reordered here.
+    if (active.data.current?.type !== "Column") return;
 
     setColumns((columns) => {
       const activeColumnIndex = columns.findIndex((col) => col.id === activeId);
@@ -311,9 +358,11 @@ function KanbanBoard() {
         const activeIndex = tasks.findIndex((t) => t.id === activeId);
         const overIndex = tasks.findIndex((t) => t.id === overId);
 
-        tasks[activeIndex].columnId = tasks[overIndex].columnId;
+        const moved = tasks.map((t, i) =>
+          i === activeIndex ? { ...t, columnId: tasks[overIndex].columnId } : t
+        );
 
-        return arrayMove(tasks, activeIndex, overIndex);
+        return arrayMove(moved, activeIndex, overIndex);
       });
     }
 
@@ -321,20 +370,18 @@ function KanbanBoard() {
 
     // Im dropping a Task over a column
     if (isActiveATask && isOverAColumn) {
-      setTasks((tasks) => {
-        const activeIndex = tasks.findIndex((t) => t.id === activeId);
-
-        tasks[activeIndex].columnId = overId;
-
-        return arrayMove(tasks, activeIndex, activeIndex);
-      });
+      setTasks((tasks) =>
+        tasks.map((t) => (t.id === activeId ? { ...t, columnId: overId } : t))
+      );
     }
   }
 }
 
-function generateId() {
-  /* Generate a random number between 0 and 10000 */
-  return Math.floor(Math.random() * 10001);
+function generateId(): Id {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
 export default KanbanBoard;
