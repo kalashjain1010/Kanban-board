@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Board, Column, Id, Task } from "../types";
 import { createId } from "../lib/board";
 import { createSampleBoard } from "../lib/sampleData";
@@ -21,7 +21,7 @@ export type DeletedColumn = { column: Column; index: number; tasks: Task[] };
 export type DeletedTask = { task: Task; index: number };
 
 export function useBoard() {
-  const storage = useMemo(getStorage, []);
+  const [storage] = useState(getStorage);
   const [board, setBoard] = useState<Board>(() =>
     loadBoard(storage, () => createSampleBoard())
   );

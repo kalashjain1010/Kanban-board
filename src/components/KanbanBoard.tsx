@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Active,
@@ -65,11 +65,11 @@ const collisionDetection: CollisionDetection = (args) => {
  * in. Restrict candidates to tasks and empty columns (or to columns when a
  * column is dragged).
  */
-function createKeyboardCoordinates(boardRef: { current: Board }): KeyboardCoordinateGetter {
+function createKeyboardCoordinates(board: Board): KeyboardCoordinateGetter {
   return (event, args) => {
     const { active, droppableContainers } = args.context;
     const activeIsColumn = itemType(active) === "Column";
-    const activeTask = boardRef.current.tasks.find((t) => t.id === active?.id);
+    const activeTask = board.tasks.find((t) => t.id === active?.id);
 
     const keep = (container: DroppableContainer) => {
       if (container.id === active?.id) return true;
@@ -79,7 +79,7 @@ function createKeyboardCoordinates(boardRef: { current: Board }): KeyboardCoordi
       return (
         type === "Column" &&
         container.id !== activeTask?.columnId &&
-        !boardRef.current.tasks.some((t) => t.columnId === container.id && t.id !== active?.id)
+        !board.tasks.some((t) => t.columnId === container.id && t.id !== active?.id)
       );
     };
 
@@ -165,9 +165,15 @@ function KanbanBoard({
 
   const columnIds = useMemo(() => board.columns.map((c) => c.id), [board.columns]);
 
+  // The keyboard sensor keeps the getter from drag start, so it reads the live board through a ref.
   const boardRef = useRef(board);
-  boardRef.current = board;
-  const keyboardCoordinates = useMemo(() => createKeyboardCoordinates(boardRef), []);
+  useLayoutEffect(() => {
+    boardRef.current = board;
+  }, [board]);
+  const keyboardCoordinates = useCallback<KeyboardCoordinateGetter>(
+    (event, args) => createKeyboardCoordinates(boardRef.current)(event, args),
+    []
+  );
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
